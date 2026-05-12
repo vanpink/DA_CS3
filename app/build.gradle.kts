@@ -82,10 +82,14 @@ dependencies {
     // Networking (Retrofit + GSON)
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)
+    implementation(libs.retrofit.scalars)
     implementation(libs.gson)
     implementation ("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation ("com.squareup.retrofit2:converter-gson:2.9.0") // Chuyển đổi JSON sang Object
-
+    implementation ("com.squareup.retrofit2:converter-gson:2.9.0") 
+    
+    // QR Generation
+    implementation("com.google.zxing:core:3.5.3")
+    
     implementation(libs.androidx.tv.material)
     // Tests
     testImplementation(libs.junit)

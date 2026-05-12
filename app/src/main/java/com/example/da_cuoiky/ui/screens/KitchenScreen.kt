@@ -19,11 +19,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.da_cuoiky.model.*
 import com.example.da_cuoiky.ui.theme.*
+import com.example.da_cuoiky.ui.viewmodel.KitchenViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 
 @Composable
-fun KitchenScreen(onBack: () -> Unit) {
-    var tickets by remember { mutableStateOf(SampleData.kitchenOrders.toMutableList()) }
+fun KitchenScreen(
+    onBack: () -> Unit,
+    viewModel: KitchenViewModel = viewModel()
+) {
+    val tickets by viewModel.tickets.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val error by viewModel.error.collectAsState()
+
     var filter by remember { mutableStateOf("ALL") } // ALL, PENDING, PREPARING, READY
     var elapsedSeconds by remember { mutableIntStateOf(0) }
 
@@ -39,12 +47,12 @@ fun KitchenScreen(onBack: () -> Unit) {
     val preparingCount = tickets.count { it.status == "PREPARING" }
     val readyCount = tickets.count { it.status == "READY" }
 
-    val filteredTickets = when (filter) {
+    val filteredTickets = (when (filter) {
         "PENDING" -> tickets.filter { it.status == "PENDING" }
         "PREPARING" -> tickets.filter { it.status == "PREPARING" }
         "READY" -> tickets.filter { it.status == "READY" }
         else -> tickets
-    }
+    }).distinctBy { it.orderId } // ✅ Tránh crash nếu trùng mã đơn hàng
 
     Scaffold(
         topBar = {
@@ -69,7 +77,18 @@ fun KitchenScreen(onBack: () -> Unit) {
                 KitchenFilterChip("Sẵn sàng", "READY", filter, readyCount, Color(0xFF2E7D32)) { filter = it }
             }
 
-            if (filteredTickets.isEmpty()) {
+            if (isLoading) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = PrimaryColor)
+                }
+            } else if (error != null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(error!!, color = Color.Red)
+                        Button(onClick = { viewModel.fetchKitchenOrders() }) { Text("Thử lại") }
+                    }
+                }
+            } else if (filteredTickets.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CheckCircle, null,
@@ -94,18 +113,8 @@ fun KitchenScreen(onBack: () -> Unit) {
                         ) {
                             KitchenTicketCard(
                                 ticket = ticket,
-                                onStart = {
-                                    tickets = tickets.map {
-                                        if (it.orderId == ticket.orderId) it.copy(status = "PREPARING")
-                                        else it
-                                    }.toMutableList()
-                                },
-                                onDone = {
-                                    tickets = tickets.map {
-                                        if (it.orderId == ticket.orderId) it.copy(status = "READY")
-                                        else it
-                                    }.toMutableList()
-                                }
+                                onStart = { viewModel.updateStatus(ticket.orderId, "PREPARING") },
+                                onDone = { viewModel.updateStatus(ticket.orderId, "READY") }
                             )
                         }
                     }

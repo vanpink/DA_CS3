@@ -232,16 +232,17 @@ fun OrderScreen(
                                         if (response.isSuccessful && response.body()?.status == "success") {
                                             android.widget.Toast.makeText(context, "Đã gửi order!", android.widget.Toast.LENGTH_SHORT).show()
                                             
-                                            // Tạo object Order giả lập từ kết quả API
-                                            val dummyOrder = Order(
+                                            // Tạo object Order thật từ kết quả API
+                                            val realOrder = Order(
                                                 id = response.body()?.orderId ?: "0",
                                                 tableId = tableId,
                                                 staffId = "S01",
                                                 statusStr = "PENDING",
                                                 totalPriceFromApi = subtotal,
-                                                createdAt = ""
+                                                createdAt = "",
+                                                items = cartItems // Gắn món thật vào order
                                             )
-                                            onSendToKitchen(dummyOrder)
+                                            onSendToKitchen(realOrder)
                                         } else {
                                             val errMsg = response.body()?.message ?: "Lỗi không xác định"
                                             android.widget.Toast.makeText(context, errMsg, android.widget.Toast.LENGTH_LONG).show()

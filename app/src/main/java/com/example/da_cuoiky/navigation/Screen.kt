@@ -33,6 +33,11 @@ sealed class Screen(val route: String) {
         fun buildRoute(itemId: String) = "customer/product/$itemId"
     }
     object CustomerCart : Screen("customer/cart")
+    object ConfirmOrder : Screen("customer/confirm")
+    object DeliveryInfo : Screen("customer/delivery")
+    object CustomerPayment : Screen("customer/payment/{orderId}") {
+        fun buildRoute(orderId: String) = "customer/payment/$orderId"
+    }
     object CustomerCheckout : Screen("customer/checkout")
     object CustomerBooking : Screen("customer/booking")
     object OrderTracking : Screen("customer/tracking/{orderId}") {

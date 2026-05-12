@@ -33,6 +33,8 @@ fun RestaurantApp() {
     var lastOrderId by remember { mutableStateOf<String?>(null) }
     var deliveryType by remember { mutableStateOf(DeliveryType.PICKUP) }
     var deliveryAddress by remember { mutableStateOf("") }
+    var floorPlanRefreshKey by remember { mutableIntStateOf(0) }  // ✅ Refresh key for FloorPlan
+    var customerDeliveryInfo by remember { mutableStateOf<DeliveryInfo?>(null) }  // ✅ Delivery info state
 
     NavHost(
         navController = navController,
@@ -64,12 +66,17 @@ fun RestaurantApp() {
         composable(Screen.StaffFloorPlan.route) {
             FloorPlanScreen(
                 onTableClick = { table ->
-                    if (table.status == TableStatus.OCCUPIED) {
-                        val targetId = if (table.currentOrderId.isNotEmpty()) table.currentOrderId else "POS_${table.id}"
-                        navController.navigate(Screen.StaffPOS.buildRoute(targetId))
+                    val activeOrderId = table.activeOrderId
+                    if (!activeOrderId.isNullOrEmpty()) {
+                        // Nếu có mã hóa đơn, đi tới trang thanh toán
+                        navController.navigate(Screen.StaffPOS.buildRoute(activeOrderId))
+                    } else {
+                        // Nếu chưa có (hoặc bàn trống), đi tới trang chọn món
+                        navController.navigate(Screen.StaffOrder.buildRoute(table.id))
                     }
                 },
-                onNavigateToOrder = { tableId -> navController.navigate(Screen.StaffOrder.buildRoute(tableId)) }
+                onNavigateToOrder = { tableId -> navController.navigate(Screen.StaffOrder.buildRoute(tableId)) },
+                refreshKey = floorPlanRefreshKey
             )
         }
 
@@ -78,20 +85,32 @@ fun RestaurantApp() {
             OrderScreen(
                 tableId = tableId,
                 tableName = "Bàn",
-                onSendToKitchen = { navController.popBackStack() },
+                onSendToKitchen = { 
+                    // ✅ Increment refresh key to reload FloorPlan
+                    floorPlanRefreshKey++
+                    navController.popBackStack() 
+                },
                 onBack = { navController.popBackStack() }
             )
         }
 
         composable(Screen.StaffKitchen.route) {
-            KitchenScreen(onBack = { navController.popBackStack() })
+            KitchenScreen(
+                onBack = { 
+                    // ✅ Increment refresh key to reload FloorPlan
+                    floorPlanRefreshKey++
+                    navController.popBackStack() 
+                }
+            )
         }
 
         composable(Screen.StaffPOS.route) { backStackEntry ->
-            val orderId = backStackEntry.arguments?.getString("orderId") ?: "O1001"
+            val orderId = backStackEntry.arguments?.getString("orderId") ?: ""
             POSScreen(
-                order = SampleData.sampleOrder.copy(id = orderId),
+                orderId = orderId,
                 onPaymentComplete = { _ ->
+                    // ✅ Increment refresh key to reload FloorPlan
+                    floorPlanRefreshKey++
                     navController.navigate(Screen.StaffFloorPlan.route) { popUpTo(Screen.StaffFloorPlan.route) { inclusive = false } }
                 },
                 onBack = { navController.popBackStack() }
@@ -136,12 +155,62 @@ fun RestaurantApp() {
                         cartItems.filter { it.menuItemId != item.menuItemId }
                     }
                 },
-                onCheckout = { navController.navigate(Screen.CustomerCheckout.route) },
+                onCheckout = { navController.navigate(Screen.ConfirmOrder.route) },
                 onNavigateToLogin = { navController.navigate(Screen.Login.route) },
                 onBack = { navController.popBackStack() }
             )
         }
 
+        // ✅ New Customer Flow: Confirm Order
+        composable(Screen.ConfirmOrder.route) {
+            ConfirmOrderScreen(
+                cartItems = cartItems,
+                onContinue = { navController.navigate(Screen.DeliveryInfo.route) },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // ✅ New Customer Flow: Delivery Info
+        composable(Screen.DeliveryInfo.route) {
+            DeliveryInfoScreen(
+                onContinue = { deliveryInfo ->
+                    // Save delivery info and navigate to payment
+                    customerDeliveryInfo = deliveryInfo
+                    // ✅ FIX: KHÔNG tạo orderId local, API sẽ trả về orderId sau khi insert
+                    navController.navigate(Screen.CustomerPayment.route)
+                },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // ✅ New Customer Flow: Payment
+        composable(Screen.CustomerPayment.route) {
+            val totalAmount = cartItems.sumOf { it.totalPrice } + 15000
+            CustomerPaymentScreen(
+                totalAmount = totalAmount,
+                deliveryInfo = customerDeliveryInfo ?: DeliveryInfo(),
+                cartItems = cartItems,
+                onPaymentComplete = { completedOrderId ->
+                    lastOrderId = completedOrderId
+                    cartItems = emptyList()
+                    customerDeliveryInfo = null
+                    navController.navigate(Screen.OrderTracking.buildRoute(completedOrderId)) {
+                        popUpTo(Screen.CustomerMain.route) { inclusive = true }
+                    }
+                },
+                onBack = { navController.popBackStack() },
+                navigateToTracking = { orderId ->
+                    lastOrderId = orderId
+                    cartItems = emptyList()
+                    customerDeliveryInfo = null
+                    navController.navigate(Screen.OrderTracking.buildRoute(orderId)) {
+                        popUpTo(Screen.CustomerMain.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Old Customer Checkout (deprecated, kept for compatibility)
         composable(Screen.CustomerCheckout.route) {
             CustomerCheckoutScreen(
                 cartItems = cartItems,

@@ -16,25 +16,55 @@ class AuthRepoesitory {
 
     // ── Đăng nhập ─────────────────────────────────────────────────────────────
     suspend fun login(email: String, password: String): Result<String> {
+        android.util.Log.d("LOGIN_TRACE", "Repository login called")
+        
+        // Bước 1: Thử loginStaff trước (Cho nhân viên)
+        val staffResult = loginStaff(email, password)
+        
+        // Nếu lỗi mạng thật sự → dừng lại ngay, không thử Firebase
+        if (staffResult.exceptionOrNull()?.message == "NETWORK_ERROR") {
+            return Result.failure(Exception("Lỗi kết nối mạng, vui lòng thử lại!"))
+        }
+
+        if (staffResult.isSuccess) {
+            return staffResult
+        }
+        
+        // Bước 2: Nếu không phải staff (hoặc staff API trả về thất bại), thử loginFirebase (Cho khách hàng)
+        return loginFirebase(email, password)
+    }
+
+    private suspend fun loginStaff(email: String, password: String): Result<String> {
         return try {
+            val apiService = com.example.da_cuoiky.network.RetrofitClient.instance
+            val request = com.example.da_cuoiky.model.StaffLoginRequest(email, password)
+            val response = apiService.loginStaff(request)
+            
+            if (response.isSuccessful && response.body()?.status == "success") {
+                val role = response.body()?.data?.role ?: "staff"
+                Result.success("role:$role")
+            } else {
+                // Đánh dấu rõ: Đây không phải là tài khoản nhân viên
+                Result.failure(Exception("NOT_STAFF"))
+            }
+        } catch (e: java.net.UnknownHostException) {
+            // Lỗi mạng: Mất kết nối, DNS...
+            Result.failure(Exception("NETWORK_ERROR"))
+        } catch (e: Exception) {
+            // Các lỗi khác (timeout, server error...)
+            Result.failure(Exception("NOT_STAFF"))
+        }
+    }
+
+    private suspend fun loginFirebase(email: String, password: String): Result<String> {
+        return try {
+            android.util.Log.d("LOGIN_TRACE", "Firebase signIn called")
             val result = auth.signInWithEmailAndPassword(email, password).await()
             val user = result.user ?: throw Exception("User not found")
             syncWithPHP(user)
             Result.success("role:customer")
         } catch (e: Exception) {
-            try {
-                val apiService = com.example.da_cuoiky.network.RetrofitClient.instance
-                val request = com.example.da_cuoiky.model.StaffLoginRequest(email, password)
-                val response = apiService.loginStaff(request)
-                if (response.isSuccessful && response.body()?.status == "success") {
-                    val staffRole = response.body()?.data?.role ?: "staff"
-                    Result.success("role:$staffRole")
-                } else {
-                    Result.failure(Exception("Sai tài khoản hoặc mật khẩu!"))
-                }
-            } catch (apiError: Exception) {
-                Result.failure(Exception("Lỗi kết nối máy chủ quản lý!"))
-            }
+            Result.failure(Exception("Sai tài khoản hoặc mật khẩu!"))
         }
     }
 

@@ -450,6 +450,7 @@ fun LoginScreen(
                     // ── Nút Đăng Nhập ────────────────────────────────────
                     Button(
                         onClick = {
+                            android.util.Log.d("LOGIN_TRACE", "LoginScreen button clicked - Email: $email")
                             if (email.isBlank() || password.isBlank()) {
                                 feedbackMessage = "Vui lòng nhập đầy đủ email và mật khẩu"
                                 isError = true
@@ -458,29 +459,25 @@ fun LoginScreen(
                             isLoading = true
                             feedbackMessage = null
                             isError = false
+                            
                             viewModel.login(email, password) { success, role ->
-                                isLoading = false
                                 if (success) {
-                                    if (role == "customer") {
-                                        navController.navigate(Screen.CustomerMain.route) {
-                                            popUpTo(Screen.Login.route) { inclusive = true }
-                                        }
-                                    } else if (role == "staff") {
-                                        navController.navigate(Screen.StaffFloorPlan.route) {
-                                            popUpTo(Screen.Login.route) { inclusive = true }
-                                        }
-                                    } else if (role == "kitchen") {
-                                        navController.navigate(Screen.StaffKitchen.route) {
-                                            popUpTo(Screen.Login.route) { inclusive = true }
-                                        }
-                                    } else {
-                                        // Mặc định hoặc admin
-                                        navController.navigate(Screen.StaffFloorPlan.route) {
-                                            popUpTo(Screen.Login.route) { inclusive = true }
-                                        }
+                                    // Không set isLoading = false để tránh user bấm lại trong khi đang chuyển màn
+                                    android.util.Log.d("LOGIN_TRACE", "Login success, navigating to: $role")
+                                    
+                                    val destination = when (role) {
+                                        "staff", "admin", "manager" -> Screen.StaffFloorPlan.route
+                                        "kitchen" -> Screen.StaffKitchen.route
+                                        else -> Screen.CustomerMain.route
+                                    }
+                                    
+                                    navController.navigate(destination) {
+                                        popUpTo(Screen.Login.route) { inclusive = true }
                                     }
                                 } else {
-                                    feedbackMessage = role // Here 'role' contains the error message when success is false
+                                    android.util.Log.d("LOGIN_TRACE", "Login failed: $role")
+                                    isLoading = false
+                                    feedbackMessage = role
                                     isError = true
                                 }
                             }

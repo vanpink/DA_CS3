@@ -14,22 +14,32 @@ class AuthViewModel : ViewModel() {
     val profileState: StateFlow<ProfileUiState> = _profileState
 
     // ── Đăng nhập ─────────────────────────────────────────────────────────────
+    private var loginJob: kotlinx.coroutines.Job? = null
+
     fun login(email: String, password: String, onResult: (Boolean, String) -> Unit) {
-        viewModelScope.launch {
-            val result = repo.login(email, password)
-            if (result.isSuccess) {
-                // result.getOrNull() chứa role, ví dụ "role:staff" hoặc "role:customer"
-                val roleStr = result.getOrNull() ?: "role:customer"
-                val role = roleStr.removePrefix("role:")
-                
-                // ✅ Fetch profile ngay sau login nếu là customer (tùy chọn)
-                if (role == "customer") {
-                    loadUserProfile()
+        if (loginJob?.isActive == true) {
+            android.util.Log.d("LOGIN_TRACE", "Login already in progress, ignoring duplicate call")
+            return
+        }
+        
+        android.util.Log.d("LOGIN_TRACE", "ViewModel login started")
+        loginJob = viewModelScope.launch {
+            try {
+                val result = repo.login(email, password)
+                if (result.isSuccess) {
+                    val roleStr = result.getOrNull() ?: "role:customer"
+                    val role = roleStr.removePrefix("role:")
+                    
+                    if (role == "customer") {
+                        loadUserProfile()
+                    }
+                    onResult(true, role)
+                } else {
+                    val errorMsg = result.exceptionOrNull()?.message ?: "Email hoặc mật khẩu không đúng!"
+                    onResult(false, errorMsg)
                 }
-                onResult(true, role)
-            } else {
-                val errorMsg = result.exceptionOrNull()?.message ?: "Email hoặc mật khẩu không đúng!"
-                onResult(false, errorMsg)
+            } finally {
+                android.util.Log.d("LOGIN_TRACE", "ViewModel login finished")
             }
         }
     }

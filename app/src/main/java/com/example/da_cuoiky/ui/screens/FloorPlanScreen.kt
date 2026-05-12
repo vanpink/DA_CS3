@@ -29,14 +29,16 @@ import com.example.da_cuoiky.ui.theme.*
 @Composable
 fun FloorPlanScreen(
     onTableClick: (TableModel) -> Unit,
-    onNavigateToOrder: (String) -> Unit
+    onNavigateToOrder: (String) -> Unit,
+    refreshKey: Int = 0  // ✅ Thêm refreshKey để trigger reload
 ) {
     var tables by remember { mutableStateOf<List<TableModel>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var selectedZone by remember { mutableStateOf<TableZone?>(null) }
     var showLegend by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    // ✅ Load tables khi refreshKey thay đổi (sau khi tạo order hoặc kitchen update)
+    LaunchedEffect(refreshKey) {
         try {
             val apiService = com.example.da_cuoiky.network.RetrofitClient.instance
             val response = apiService.getTables()
@@ -50,8 +52,9 @@ fun FloorPlanScreen(
         }
     }
 
-    val filteredTables = if (selectedZone == null) tables
-                         else tables.filter { it.zone == selectedZone }
+    val filteredTables = (if (selectedZone == null) tables
+                         else tables.filter { it.zone == selectedZone })
+                         .distinctBy { it.id } // ✅ Tránh crash nếu API trả trùng mã bàn (Key "..." was already used)
 
     val occupiedCount = tables.count { it.status == TableStatus.OCCUPIED }
     val totalCount = tables.count { it.status != TableStatus.LOCKED }
@@ -265,6 +268,19 @@ fun TableTile(
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.7f),
                     fontSize = 8.sp)
+                // ✅ Hiển thị số món và tổng tiền
+                if (table.itemCount > 0) {
+                    Text("${table.itemCount} món",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 9.sp)
+                }
+                if (table.orderTotal > 0) {
+                    Text("%,d₫".format(table.orderTotal),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 9.sp)
+                }
             }
         }
     }

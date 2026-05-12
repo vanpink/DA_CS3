@@ -172,7 +172,11 @@ data class TableModel(
     @SerializedName("khu_vuc") val zoneStr: String = "Trong nhà",
     @SerializedName("suc_chua") val capacity: Int,
     @SerializedName("trang_thai") val statusStr: String = "trong",
-    val currentOrderId: String = ""
+    @SerializedName("id_hoa_don") val currentOrderId: String? = null,
+    @SerializedName("currentOrderId") val currentOrderIdAlt: String? = null,  // ✅ Alt field name from API
+    @SerializedName("orderStatus") val orderStatus: String? = null,  // ✅ Order status from DB
+    @SerializedName("orderTotal") val orderTotal: Int = 0,  // ✅ Order total
+    @SerializedName("itemCount") val itemCount: Int = 0  // ✅ Number of items
 ) {
     val status: TableStatus get() = when(statusStr) {
         "co_khach" -> TableStatus.OCCUPIED
@@ -184,6 +188,8 @@ data class TableModel(
         "Ngoài trời" -> TableZone.OUTDOOR
         else -> TableZone.INDOOR
     }
+    // ✅ Use either field for current order ID
+    val activeOrderId: String? get() = currentOrderId ?: currentOrderIdAlt
 }
 
 data class TableApiResponse(
@@ -193,7 +199,8 @@ data class TableApiResponse(
 
 data class GenericApiResponse(
     val status: String,
-    val message: String?
+    val message: String?,
+    val data: Map<String, Any>? = null
 )
 
 data class KitchenOrder(
@@ -203,6 +210,11 @@ data class KitchenOrder(
     val timeElapsed: String,
     val isOverdue: Boolean,
     val status: String
+)
+
+data class KitchenListResponse(
+    val status: String,
+    val data: List<KitchenOrder>?
 )
 
 data class Reservation(
@@ -443,4 +455,23 @@ data class ReservationItem(
 data class ReservationStatusRequest(
     @SerializedName("ma_dat_cho") val id: String,
     @SerializedName("trang_thai") val status: String
+)
+
+// ─────────────────────────────────
+// PAYMENT API MODELS
+// ─────────────────────────────────
+
+data class PaymentResponse(
+    @SerializedName("success") val success: Boolean,
+    @SerializedName("du_lieu") val data: PaymentApiInfo?
+)
+
+data class PaymentApiInfo(
+    @SerializedName("ma_giao_dich") val transactionId: String,
+    @SerializedName("ten_ngan_hang") val bankName: String,
+    @SerializedName("chu_tai_khoan") val accountName: String,
+    @SerializedName("so_tai_khoan") val accountNumber: String,
+    @SerializedName("so_tien") val amount: Int,
+    @SerializedName("noi_dung_chuyen_khoan") val content: String,
+    @SerializedName("duong_dan_qr") val qrUrl: String
 )

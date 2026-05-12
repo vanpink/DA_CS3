@@ -26,7 +26,8 @@ import com.example.da_cuoiky.ui.theme.*
 
 @Composable
 fun CustomerHomeScreen(
-    user: User?, // ĐÃ ĐỔI THÀNH NULLABLE
+    user: User?, 
+    menuViewModel: com.example.da_cuoiky.ui.viewmodel.MenuViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
     onMenuClick: () -> Unit,
     onBookingClick: () -> Unit,
     onOrdersClick: () -> Unit,
@@ -34,6 +35,12 @@ fun CustomerHomeScreen(
     onProductClick: (String) -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val menuItems by menuViewModel.menuItems.collectAsState()
+    
+    // Giả định categories từ menuItems
+    val categories = remember(menuItems) {
+        menuItems.map { it.categoryId.toString() }.distinct()
+    }
 
     Scaffold { padding ->
         Column(
@@ -41,6 +48,7 @@ fun CustomerHomeScreen(
                 .padding(padding)
                 .verticalScroll(scrollState)
         ) {
+            // ... (Hero Header and Search Bar same as before)
             // ── Hero Header ───────────────────────────────────────
             Box(
                 modifier = Modifier
@@ -242,8 +250,8 @@ fun CustomerHomeScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(SampleData.menuItems.filter { it.isPopular }) { item ->
-                    CustomerMenuCard(item = item, onClick = { onProductClick(item.id) })
+                items(menuItems.filter { it.isPopular }) { item ->
+                    CustomerMenuCard(item = item, onClick = { onProductClick(item.id ?: "") })
                 }
             }
 
@@ -259,17 +267,24 @@ fun CustomerHomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             val catIcons = mapOf(
-                "Món chính" to "🍜", "Khai vị" to "🥗",
-                "Đồ uống" to "🧋", "Tráng miệng" to "🍮"
+                "1" to "🍜", "2" to "🥗",
+                "3" to "🧋", "4" to "🍮"
             )
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(SampleData.categories.drop(1)) { cat ->
+                items(categories) { cat ->
+                    val label = when(cat) {
+                        "1" -> "Món chính"
+                        "2" -> "Khai vị"
+                        "3" -> "Đồ uống"
+                        "4" -> "Tráng miệng"
+                        else -> "Món ăn"
+                    }
                     CategoryChipCard(
                         emoji = catIcons[cat] ?: "🍽",
-                        label = cat,
+                        label = label,
                         onClick = onMenuClick
                     )
                 }
@@ -285,13 +300,13 @@ fun CustomerHomeScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("📍 ${SampleData.branch.name}",
+                    Text("📍 Nhà Hàng Gourmet Hub",
                         fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(SampleData.branch.address,
+                    Text("12 Lê Lợi, Q.1",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline)
-                    Text("⏰ ${SampleData.branch.openHours}",
+                    Text("⏰ 10:00 - 22:00",
                         style = MaterialTheme.typography.bodySmall,
                         color = SuccessColor, fontWeight = FontWeight.SemiBold)
                 }

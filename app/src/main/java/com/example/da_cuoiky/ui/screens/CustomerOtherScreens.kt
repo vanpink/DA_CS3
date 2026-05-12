@@ -125,17 +125,19 @@ fun BookingContent(
     // ✅ QUAN TRỌNG: Thêm trường nhập số điện thoại nếu trong profile bị thiếu
     var phoneNumber by remember { mutableStateOf(userProfile.phone) }
 
-    val reservation = Reservation(
-        id = "R${System.currentTimeMillis()}",
-        userId = userProfile.uid, 
-        userName = userProfile.fullName,
-        branchId = "B01",
-        datetime = "$selectedTime, $selectedDateDisplay", pax = pax,
-        zone = selectedZone, specialRequests = specialRequest,
-        status = ReservationStatus.CONFIRMED,
-        deposit = if (addDeposit) 200000 else 0,
-        qrCode = "RES-GH-${System.currentTimeMillis()}"
-    )
+    val reservation = remember(userProfile.uid, userProfile.fullName, selectedTime, selectedDateDisplay, pax, selectedZone, specialRequest, addDeposit) {
+        Reservation(
+            id = "R${System.currentTimeMillis()}",
+            userId = userProfile.uid,
+            userName = userProfile.fullName,
+            branchId = "B01",
+            datetime = "$selectedTime, $selectedDateDisplay", pax = pax,
+            zone = selectedZone, specialRequests = specialRequest,
+            status = ReservationStatus.CONFIRMED,
+            deposit = if (addDeposit) 200000 else 0,
+            qrCode = "RES-GH-${System.currentTimeMillis()}"
+        )
+    }
 
     when (step) {
         0 -> BookingDetailsForm(
